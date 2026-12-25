@@ -33,7 +33,7 @@ const (
 type Signature struct {
 	Verdict         string   `json:"verdict"`
 	Format          string   `json:"format,omitempty"` // signature profile, e.g. XAdES_BASELINE_LT
-	Level           string   `json:"level,omitempty"`  // legal-meaning label, e.g. QES
+	Level           string   `json:"level,omitempty"`  // the validator's level code, unchanged, e.g. QESIG
 	Signer          string   `json:"signer,omitempty"`
 	SignerSerial    string   `json:"signerSerial,omitempty"`
 	Organization    string   `json:"organization,omitempty"`
@@ -63,7 +63,7 @@ type Validation struct {
 	DocumentID      string      `json:"documentId,omitempty"`
 	Verdict         string      `json:"verdict"`
 	Format          string      `json:"format,omitempty"`
-	Level           string      `json:"level,omitempty"`
+	Level           string      `json:"level,omitempty"` // the first signature's level code
 	Signer          string      `json:"signer,omitempty"`
 	SignerSerial    string      `json:"signerSerial,omitempty"`
 	Organization    string      `json:"organization,omitempty"`

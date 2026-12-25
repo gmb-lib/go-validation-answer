@@ -82,7 +82,7 @@ func TestNormalizePassedQualifiedPerson(t *testing.T) {
 	if res.Verdict != VerdictPassed || !res.Pass {
 		t.Fatalf("verdict: got %q pass=%v", res.Verdict, res.Pass)
 	}
-	if res.Format != "XAdES_BASELINE_LT" || res.Level != "QES" {
+	if res.Format != "XAdES_BASELINE_LT" || res.Level != "QESIG" {
 		t.Fatalf("format/level: got %q/%q", res.Format, res.Level)
 	}
 	if res.Signer != "TEST SIGNER" || res.SignerSerial != firstSignerID || res.Organization != "" {
@@ -118,7 +118,7 @@ func TestNormalizeArchivalLayout(t *testing.T) {
 	if res.Verdict != VerdictPassed || !res.Pass {
 		t.Fatalf("verdict: got %q pass=%v", res.Verdict, res.Pass)
 	}
-	if res.Format != "XAdES_BASELINE_LTA" || res.Level != "QES" {
+	if res.Format != "XAdES_BASELINE_LTA" || res.Level != "QESIG" {
 		t.Fatalf("format/level: got %q/%q", res.Format, res.Level)
 	}
 	if res.Signer != "TEST SIGNER" || res.SignerSerial != firstSignerID {
@@ -162,7 +162,7 @@ func TestNormalizeArchivedSignerExtLayout(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NormalizeReport: %v", err)
 	}
-	if res.Verdict != VerdictPassed || res.Format != "XAdES_BASELINE_LTA" || res.Level != "QES" {
+	if res.Verdict != VerdictPassed || res.Format != "XAdES_BASELINE_LTA" || res.Level != "QESIG" {
 		t.Fatalf("got %q/%q/%q", res.Verdict, res.Format, res.Level)
 	}
 	if res.MaxValidityTime != "2027-12-13T08:36:59Z" {
@@ -229,8 +229,8 @@ func TestNormalizeOrgSealWithWarnings(t *testing.T) {
 	if res.Verdict != VerdictPassed || !res.Pass {
 		t.Fatalf("verdict: got %q pass=%v (warnings must not fail the verdict)", res.Verdict, res.Pass)
 	}
-	if res.Level != "AdES" {
-		t.Fatalf("level: got %q (want AdES for a QC seal not on a QSCD)", res.Level)
+	if res.Level != "ADESEAL_QC" || res.Signatures[0].Level != "ADESEAL_QC" {
+		t.Fatalf("level: got %q/%q (want the provider's code, at the top and on the signature)", res.Level, res.Signatures[0].Level)
 	}
 	if res.SignerSerial != testRegNoLV(0) || res.Organization != "Example Org" {
 		t.Fatalf("org identity: got %q/%q (registration number preferred)", res.SignerSerial, res.Organization)
@@ -277,17 +277,22 @@ func TestNormalizeFailedAndIndeterminate(t *testing.T) {
 	}
 }
 
-func TestLegalLevelMapping(t *testing.T) {
-	cases := map[string]string{
-		"QESIG":      "QES",
-		"QESEAL":     "SEAL",
-		"ADESIG_QC":  "AdES",
-		"ADESEAL_QC": "AdES",
-		"SOMETHING":  "SOMETHING", // unknown codes pass through, not guessed
-	}
-	for in, want := range cases {
-		if got := legalLevel(in); got != want {
-			t.Errorf("legalLevel(%q) = %q, want %q", in, got, want)
+// The level is the provider's code unchanged, on each signature and at the top:
+// no code is mapped, merged or guessed, and it is what goes on the wire.
+func TestLevelIsTheProvidersCode(t *testing.T) {
+	codes := []string{"QESIG", "QESEAL", "QES", "QES_EDL", "ADESIG_QC", "ADESEAL_QC", "ADES_QC",
+		"ADESIG", "ADESEAL", "ADES", "INDETERMINATE_QESIG", "NOT_ADES_QC_QSCD", "NA", "SOMETHING"}
+	for _, code := range codes {
+		res, err := NormalizeReport([]byte(`{"data":{"signaturesExt":[{"signatureLevel":"` + code + `"}]}}`))
+		if err != nil {
+			t.Fatalf("NormalizeReport: %v", err)
+		}
+		raw, err := json.Marshal(res)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		if n := strings.Count(string(raw), `"level":"`+code+`"`); n != 2 {
+			t.Errorf("code %q: %d of 2 levels carry it: %s", code, n, raw)
 		}
 	}
 }
