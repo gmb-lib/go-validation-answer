@@ -4,6 +4,25 @@ Notable changes to this library, newest first. Versions are git tags; this file 
 for whoever bumps the dependency — what changed, and what it means for code that already
 uses it.
 
+## v2.0.0
+
+**`level` is now the validation provider's own code, not a label.** It is passed on unchanged, on each
+signature and at the top. The labels `SEAL` and `AdES` are no longer produced, and `QES` no longer
+stands for `QESIG`: four codes read `AdES`, which lost whether the certificate was qualified and
+reported an advanced seal as a signature.
+
+What a consumer must change:
+
+- The module path is `github.com/gmb-lib/go-validation-answer/v2`; change the import and the `require`.
+- You now receive `QESIG` where you received `QES`, `QESEAL` where you received `SEAL`, and `ADESIG`,
+  `ADESIG_QC`, `ADESEAL` or `ADESEAL_QC` where you received `AdES`. The provider's other codes
+  (`QES`, `QES_EDL`, `ADES`, `ADES_QC`, `INDETERMINATE_QESIG`, `NOT_ADES_QC_QSCD`, `NA`, ...) arrive as
+  they did. `QES` still occurs: it is the provider's code for "qualified, signature or seal not stated".
+- Anything that compares `level` with a label, or shows it to a person, needs the codes. Answers you
+  stored before keep their old labels, so a reader of stored answers meets both.
+
+No other field changed.
+
 ## v1.1.6
 
 **Requires Go 1.27.5** (was 1.27.4), so a consumer on an older toolchain will not build this version. No source change and no dependency change: every exported symbol, signature and behaviour is as in v1.1.5.

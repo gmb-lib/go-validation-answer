@@ -6,13 +6,14 @@ renders the same fields from one place, instead of hand-copying the answer
 struct per consumer.
 
 ```
-go get github.com/gmb-lib/go-validation-answer
+go get github.com/gmb-lib/go-validation-answer/v2
 ```
 
 See [`CHANGELOG.md`](./CHANGELOG.md) for what each release changed, and what it means for code that
 already uses this library, before you bump.
 
-Zero dependencies (standard library only). Import path package name: `answer`.
+Zero dependencies (standard library only). Import `github.com/gmb-lib/go-validation-answer/v2`; the package
+name is `answer`.
 
 ## Why
 
@@ -33,8 +34,8 @@ res, err := answer.NormalizeReport(rawReport) // the verbatim {data:{…}} bytes
 
 `answer.Validation` — document-level verdict (`PASSED` / `INDETERMINATE` /
 `FAILED`), `pass`, container form, signed-file names, and `signatures[]`
-(`answer.Signature`: per-signature verdict, format profile, legal-meaning
-level, signer identity, signing / revocation / max-validity times, warnings,
+(`answer.Signature`: per-signature verdict, format profile, level
+code, signer identity, signing / revocation / max-validity times, warnings,
 errors). The top-level per-signer fields mirror the **first** signature for
 single-signature callers. `signatureId` / `documentId` / `reportId` /
 `validatedAt` are caller context, set by the serving side — `validatedAt` is
@@ -48,9 +49,10 @@ Rules baked in:
   map directly; anything else is `INDETERMINATE`. The overall verdict fails on
   any failed signature and passes only when every signature passed **and** the
   report's own counts agree.
-- **Levels map to legal meaning** (`QESIG`→`QES`, `QESEAL`→`SEAL`,
-  `ADESIG*`/`ADESEAL*`→`AdES`); unknown codes pass through visibly rather than
-  being guessed.
+- **The level is the provider's code, unchanged** (`QESIG`, `QESEAL`,
+  `ADESIG_QC`, `INDETERMINATE_QESIG`, ...). The code keeps what a shorter label
+  would lose: signature or seal, qualified certificate or not. What a person
+  reads for a code is for the application to word, in their language.
 - An organisation's registration number is preferred over a bare serial; a
   single PDF's placeholder "file list" is dropped rather than surfaced.
 - Timestamps pass through as RFC 3339 (a legacy locale format is converted).

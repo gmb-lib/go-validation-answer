@@ -118,9 +118,8 @@ const containerFormASiCE = "ASiC-E"
 // (any failure → FAILED; all passed and all accounted-for → PASSED; otherwise
 // INDETERMINATE). Every signature is normalized into Signatures (a container
 // can hold several parallel co-signatures); the top-level per-signer fields
-// mirror the first one for single-signature callers. Known level codes map to
-// a legal-meaning label; an unknown code passes through rather than being
-// guessed. Facts that different report layouts place differently (signer
+// mirror the first one for single-signature callers. The signature level is the
+// provider's code, unchanged. Facts that different report layouts place differently (signer
 // identity, times, file lists) are resolved by fallback across the known
 // layouts.
 func NormalizeReport(raw []byte) (*Validation, error) {
@@ -159,7 +158,7 @@ func NormalizeReport(raw []byte) (*Validation, error) {
 		res.Signatures = append(res.Signatures, Signature{
 			Verdict:         mapIndication(s.Indication),
 			Format:          s.SignatureFormat,
-			Level:           legalLevel(s.SignatureLevel),
+			Level:           s.SignatureLevel,
 			Signer:          firstOf(s.SignerExt.SignedBy, s.SignedBy),
 			Organization:    s.SignerExt.Organization,
 			SignerSerial:    signerSerial(s),
@@ -261,22 +260,6 @@ func mapIndication(indication string) string {
 	default:
 		// INDETERMINATE and any unrecognized indication are treated conservatively.
 		return VerdictIndeterminate
-	}
-}
-
-// legalLevel maps a report signature-level code to a legal-meaning label
-// (qualified signature / qualified seal / advanced), passing an unrecognized
-// code through unchanged so it stays visible rather than mislabeled.
-func legalLevel(level string) string {
-	switch level {
-	case "QESIG":
-		return "QES"
-	case "QESEAL":
-		return "SEAL"
-	case "ADESIG_QC", "ADESIG", "ADESEAL_QC", "ADESEAL":
-		return "AdES"
-	default:
-		return level
 	}
 }
 
