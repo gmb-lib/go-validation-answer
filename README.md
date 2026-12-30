@@ -47,8 +47,8 @@ Rules baked in:
 
 - **Verdicts are mapped, never recomputed**: `TOTAL-PASSED`/`TOTAL-FAILED`
   map directly; anything else is `INDETERMINATE`. The overall verdict fails on
-  any failed signature and passes only when every signature passed **and** the
-  report's own counts agree.
+  any failed signature and passes only when every listed signature passed **and**
+  the number listed equals both of the report's own counts (all and valid).
 - **The level is the provider's code, unchanged** (`QESIG`, `QESEAL`,
   `ADESIG_QC`, `INDETERMINATE_QESIG`, ...). The code keeps what a shorter label
   would lose: signature or seal, qualified certificate or not. What a person

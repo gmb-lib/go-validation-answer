@@ -277,6 +277,57 @@ func TestNormalizeFailedAndIndeterminate(t *testing.T) {
 	}
 }
 
+// reportWith builds a report that lists one signature per indication and states
+// the two counts independently of that list.
+func reportWith(count, valid int, indications ...string) []byte {
+	entries := make([]string, 0, len(indications))
+	for _, ind := range indications {
+		entries = append(entries, `{"indication":"`+ind+`"}`)
+	}
+
+	return []byte(`{"data":{"signaturesExt":[` + strings.Join(entries, ",") + `],` +
+		`"signaturesCount":` + strconv.Itoa(count) + `,"validSignaturesCount":` + strconv.Itoa(valid) + `}}`)
+}
+
+// A report passes only when the number of signatures it lists equals both of its
+// own counts: otherwise a signature it counts is missing from the answer, or the
+// answer shows one the report does not count. A failed signature that is listed
+// fails the document whatever the counts say.
+func TestOverallVerdictAccountsForEveryCountedSignature(t *testing.T) {
+	const (
+		passed = "TOTAL-PASSED"
+		failed = "TOTAL-FAILED"
+	)
+
+	cases := []struct {
+		name   string
+		report []byte
+		want   string
+	}{
+		{"counts two, lists one", reportWith(2, 2, passed), VerdictIndeterminate},
+		{"counts one, lists two", reportWith(1, 1, passed, passed), VerdictIndeterminate},
+		{"counts two, lists three", reportWith(2, 2, passed, passed, passed), VerdictIndeterminate},
+		{"only the total differs", reportWith(3, 2, passed, passed), VerdictIndeterminate},
+		{"only the valid count differs", reportWith(2, 1, passed, passed), VerdictIndeterminate},
+		{"counts two, lists one failed", reportWith(2, 2, failed), VerdictFailed},
+		{"counts one, lists two, one failed", reportWith(1, 1, passed, failed), VerdictFailed},
+		{"one signature, counted", reportWith(1, 1, passed), VerdictPassed},
+		{"three signatures, counted", reportWith(3, 3, passed, passed, passed), VerdictPassed},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := NormalizeReport(tc.report)
+			if err != nil {
+				t.Fatalf("NormalizeReport: %v", err)
+			}
+			if res.Verdict != tc.want || res.Pass != (tc.want == VerdictPassed) {
+				t.Fatalf("got %q pass=%v, want %q", res.Verdict, res.Pass, tc.want)
+			}
+		})
+	}
+}
+
 // The level is the provider's code unchanged, on each signature and at the top:
 // no code is mapped, merged or guessed, and it is what goes on the wire.
 func TestLevelIsTheProvidersCode(t *testing.T) {
@@ -332,14 +383,22 @@ func TestWireContractKeys(t *testing.T) {
 	}
 }
 
-// FuzzNormalizeReport asserts the untrusted-input invariant: arbitrary bytes
-// never panic — they normalize or error.
+// FuzzNormalizeReport asserts the untrusted-input invariants: arbitrary bytes
+// never panic — they normalize or error — and no answer passes unless it lists
+// as many signatures as the report counts.
 func FuzzNormalizeReport(f *testing.F) {
 	f.Add([]byte(passingReport))
 	f.Add([]byte(archivalReport))
 	f.Add([]byte("{"))
 	f.Add([]byte(`{"data":{}}`))
+	f.Add(reportWith(2, 2, "TOTAL-PASSED"))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = NormalizeReport(data)
+		res, err := NormalizeReport(data)
+		if err != nil || !res.Pass {
+			return
+		}
+		if n := len(res.Signatures); n == 0 || res.SignaturesCount != n || res.ValidSignaturesCount != n {
+			t.Fatalf("passed with %d listed, %d counted, %d valid", n, res.SignaturesCount, res.ValidSignaturesCount)
+		}
 	})
 }

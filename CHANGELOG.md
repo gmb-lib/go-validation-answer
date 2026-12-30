@@ -4,6 +4,18 @@ Notable changes to this library, newest first. Versions are git tags; this file 
 for whoever bumps the dependency — what changed, and what it means for code that already
 uses it.
 
+## v2.0.1
+
+**A report that counts more or fewer signatures than it lists is no longer `PASSED`.** The overall
+verdict compared the report's two counts only with each other, so a report that counted two valid
+signatures and listed one was answered `PASSED`, with one signer. `PASSED` (and `pass: true`) now
+requires the number of listed signatures to equal both counts; otherwise the answer is
+`INDETERMINATE`. A listed signature that failed still makes it `FAILED`.
+
+What a consumer must do: no code change. A test report or stand-in validator must state
+`signaturesCount` and `validSignaturesCount` equal to the number of entries in `signaturesExt`, or
+its answer is now `INDETERMINATE`. Answers you stored before are not re-evaluated.
+
 ## v2.0.0
 
 **`level` is now the validation provider's own code, not a label.** It is passed on unchanged, on each

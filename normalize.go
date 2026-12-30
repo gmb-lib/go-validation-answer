@@ -114,12 +114,13 @@ type reportNote struct {
 const containerFormASiCE = "ASiC-E"
 
 // NormalizeReport maps a verbatim provider validation report onto the
-// normalized answer. The overall verdict is derived across all signatures
-// (any failure → FAILED; all passed and all accounted-for → PASSED; otherwise
-// INDETERMINATE). Every signature is normalized into Signatures (a container
-// can hold several parallel co-signatures); the top-level per-signer fields
-// mirror the first one for single-signature callers. The signature level is the
-// provider's code, unchanged. Facts that different report layouts place differently (signer
+// normalized answer. The overall verdict is derived across the listed
+// signatures (any failure → FAILED; all passed, and as many listed as both of
+// the report's counts state → PASSED; otherwise INDETERMINATE). Every signature
+// is normalized into Signatures (a container can hold several parallel
+// co-signatures); the top-level per-signer fields mirror the first one for
+// single-signature callers. The signature level is the provider's code,
+// unchanged. Facts that different report layouts place differently (signer
 // identity, times, file lists) are resolved by fallback across the known
 // layouts.
 func NormalizeReport(raw []byte) (*Validation, error) {
@@ -243,7 +244,10 @@ func overallVerdict(d providerReportData) string {
 		}
 	}
 
-	if allPassed && d.ValidSignaturesCount == d.SignaturesCount && d.SignaturesCount > 0 {
+	// Both counts must match what is listed, not only each other: a report that
+	// counts a signature it does not list has nothing here to show for it.
+	listed := len(d.SignaturesExt)
+	if allPassed && d.SignaturesCount == listed && d.ValidSignaturesCount == listed {
 		return VerdictPassed
 	}
 
